@@ -3,25 +3,39 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestor Financeiro Automático</title>
+    <title>Gestor Financeiro Pró</title>
     <style>
         body { font-family: -apple-system, system-ui, sans-serif; background: #f0f2f5; padding: 15px; margin: 0; }
         .container { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 450px; margin: auto; }
         h2 { text-align: center; color: #1e3799; margin-top: 0; }
-        .resumo { display: flex; justify-content: space-around; background: #1e3799; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-        .resumo-item { text-align: center; }
+        
+        .resumo { background: #1e3799; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .resumo-item { text-align: center; border-right: 1px solid rgba(255,255,255,0.2); }
+        .resumo-item:last-child { border-right: none; }
         .resumo-valor { font-size: 1.1rem; font-weight: bold; display: block; }
+        .pendente { color: #ff7675; font-size: 0.9rem; margin-top: 5px; font-weight: bold; grid-column: span 2; text-align: center; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 5px; }
+
         .abas-meses { display: flex; overflow-x: auto; gap: 8px; margin-bottom: 20px; padding-bottom: 8px; border-bottom: 1px solid #eee; }
         .aba { padding: 8px 16px; background: #e4e6eb; border-radius: 20px; cursor: pointer; border: none; font-weight: 600; white-space: nowrap; }
         .aba.ativa { background: #1e3799; color: white; }
+
         .form { background: #f7f8fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e4e6eb; }
         input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; }
         .row { display: flex; gap: 10px; }
         .btn-add { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
-        .item-conta { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; }
+        
+        .item-conta { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; transition: 0.3s; }
+        .item-conta.paga { background-color: #dff9fb; border-left: 5px solid #2ecc71; }
+        .item-conta.paga .item-info strong { text-decoration: line-through; color: #7f8c8d; }
+        
         .item-info strong { display: block; font-size: 15px; }
-        .item-valor { font-weight: bold; color: #28a745; margin-right: 10px; }
-        .btn-excluir { background: #dc3545; color: white; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
+        .item-valor { font-weight: bold; color: #2d3436; margin-right: 10px; }
+        .paga .item-valor { color: #27ae60; }
+        
+        .acoes { display: flex; gap: 8px; }
+        .btn-pago { background: #fff; border: 1px solid #2ecc71; color: #2ecc71; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: bold; }
+        .paga .btn-pago { background: #2ecc71; color: white; }
+        .btn-excluir { background: #ff7675; color: white; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
         .vazio { text-align: center; color: #65676b; padding: 20px; font-style: italic; }
     </style>
 </head>
@@ -29,29 +43,34 @@
 
 <div class="container">
     <h2>Meus Pagamentos</h2>
+    
     <div class="resumo">
         <div class="resumo-item"><span class="resumo-valor" id="qtdContas">0</span><small>Contas</small></div>
-        <div class="resumo-item"><span class="resumo-valor" id="totalValor">R$ 0,00</span><small>Total no Mês</small></div>
+        <div class="resumo-item"><span class="resumo-valor" id="totalValor">R$ 0,00</span><small>Total Mês</small></div>
+        <div class="pendente" id="totalPendente">Faltam: R$ 0,00</div>
     </div>
+
     <div class="abas-meses" id="abasMeses"></div>
+
     <div class="form">
-        <input type="text" id="nome" placeholder="Nome (ex: Internet)">
+        <input type="text" id="nome" placeholder="Nome (ex: Aluguel)">
         <div class="row">
             <input type="number" id="valor" placeholder="Valor R$">
             <input type="number" id="dia" placeholder="Dia" min="1" max="31">
         </div>
         <label style="font-size: 13px; cursor: pointer; display: block; margin-bottom: 10px;">
-            <input type="checkbox" id="recorrente" style="width: auto;"> <b>Repetir em todos os meses do ano</b>
+            <input type="checkbox" id="recorrente" style="width: auto;"> <b>Repetir todo mês</b>
         </label>
         <button class="btn-add" onclick="adicionar()">Cadastrar Conta</button>
     </div>
+
     <div id="lista"></div>
 </div>
 
 <script>
     const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     let mesSelecionado = new Date().getMonth();
-    let contas = JSON.parse(localStorage.getItem('contas_v5')) || [];
+    let contas = JSON.parse(localStorage.getItem('contas_v6')) || [];
 
     function renderAbas() {
         document.getElementById('abasMeses').innerHTML = meses.map((mes, i) => `
@@ -67,33 +86,31 @@
         const d = parseInt(document.getElementById('dia').value);
         const r = document.getElementById('recorrente').checked;
 
-        if (!n || isNaN(v) || isNaN(d)) return alert("Preencha todos os campos!");
+        if (!n || isNaN(v) || isNaN(d)) return alert("Preencha tudo!");
 
         if (r) {
-            // Se for recorrente, cria uma cópia para CADA mês (do mês atual até Dezembro)
             for (let i = mesSelecionado; i < 12; i++) {
-                contas.push({ id: Date.now() + i, nome: n, valor: v, dia: d, recorrente: true, mes: i });
+                contas.push({ id: Date.now() + i, nome: n, valor: v, dia: d, recorrente: true, mes: i, pago: false });
             }
         } else {
-            // Se não for recorrente, cria apenas no mês selecionado
-            contas.push({ id: Date.now(), nome: n, valor: v, dia: d, recorrente: false, mes: mesSelecionado });
+            contas.push({ id: Date.now(), nome: n, valor: v, dia: d, recorrente: false, mes: mesSelecionado, pago: false });
         }
 
         salvar();
-        document.getElementById('nome').value = '';
-        document.getElementById('valor').value = '';
-        document.getElementById('dia').value = '';
-        document.getElementById('recorrente').checked = false;
+        limparCampos();
+        renderLista();
+    }
+
+    function alternarPago(id) {
+        const index = contas.findIndex(c => c.id === id);
+        contas[index].pago = !contas[index].pago;
+        salvar();
         renderLista();
     }
 
     function excluir(id, nome, ehRecorrente) {
-        if (ehRecorrente) {
-            if (confirm(`Esta é uma conta recorrente. Deseja excluir todas as parcelas de "${nome}" deste mês em diante?`)) {
-                contas = contas.filter(c => !(c.nome === nome && c.mes >= mesSelecionado));
-            } else {
-                contas = contas.filter(c => c.id !== id);
-            }
+        if (ehRecorrente && confirm(`Excluir "${nome}" de todos os meses futuros?`)) {
+            contas = contas.filter(c => !(c.nome === nome && c.mes >= mesSelecionado));
         } else {
             contas = contas.filter(c => c.id !== id);
         }
@@ -101,38 +118,19 @@
         renderLista();
     }
 
-    function salvar() { localStorage.setItem('contas_v5', JSON.stringify(contas)); }
+    function salvar() { localStorage.setItem('contas_v6', JSON.stringify(contas)); }
+    function limparCampos() {
+        document.getElementById('nome').value = '';
+        document.getElementById('valor').value = '';
+        document.getElementById('dia').value = '';
+        document.getElementById('recorrente').checked = false;
+    }
 
     function renderLista() {
         const listaDiv = document.getElementById('lista');
         const contasDoMes = contas.filter(c => c.mes === mesSelecionado).sort((a,b) => a.dia - b.dia);
-        let soma = 0;
         
-        if (contasDoMes.length === 0) {
-            listaDiv.innerHTML = '<div class="vazio">Nenhuma conta este mês.</div>';
-        } else {
-            listaDiv.innerHTML = contasDoMes.map(c => {
-                soma += c.valor;
-                return `
-                    <div class="item-conta">
-                        <div class="item-info">
-                            <strong>${c.nome} ${c.recorrente ? '🔄' : ''}</strong>
-                            <span>Dia ${c.dia}</span>
-                        </div>
-                        <div style="display: flex; align-items: center;">
-                            <span class="item-valor">R$ ${c.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
-                            <button class="btn-excluir" onclick="excluir(${c.id}, '${c.nome}', ${c.recorrente})">✕</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-        document.getElementById('qtdContas').innerText = contasDoMes.length;
-        document.getElementById('totalValor').innerText = `R$ ${soma.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
-    }
-
-    renderAbas();
-    renderLista();
-</script>
-</body>
-</html>
+        let totalMes = 0;
+        let totalPago = 0;
+        
+        if
